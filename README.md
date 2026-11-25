@@ -40,6 +40,10 @@ List the authors of the code.
 
 Describe sources of data here.
 
+data/zhl16c_n2.csv: nitrogen half-times and a, b coefficients of the
+16 compartments of the Bühlmann ZH-L16C model.
+Source: Bühlmann, A. A. (1995). Tauchmedizin. Springer.
+
 ### Code
 
 Describe large code contributions not mentioned in the code itself (for small blocks of code or functions, sources can be cited in the code).
