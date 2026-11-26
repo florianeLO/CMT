@@ -9,13 +9,17 @@ int main(void) {
 
     double depth_m = 30.0;
     double time_min = 5.0;
-    double half_life_min = 5.0;
-    double pressure_nitrogen_bar = 0.75112;
+
+    // Half-lives of the 16 compartments of the ZH-L16C model
+    double half_life_min[16] = { 5.0, 8.0, 12.5, 18.5, 27.0, 38.3, 54.3, 77.0,
+        109.0, 146.0, 187.0, 239.0, 305.0, 390.0, 498.0, 635.0 };
+
+    // Nitrogen pressure in each tissue: all start at the surface value
+    double pressure_nitrogen_bar[16];
+    for (int i = 0; i < 16; i++) {pressure_nitrogen_bar[i] = 0.75112;  }
     
     printf("Depth: %f m \n", depth_m);
     printf("Time: %f min \n", time_min);
-    printf("Half life: %f min \n", half_life_min);
-    printf("Starting nitrogen pressure in the tissu: %f bar \n", pressure_nitrogen_bar);
 
     double ambient_pressure_bar = surface_pressure_bar + pressure_per_meter_bar * depth_m;
     // Ambient pressure at the diver's depth
@@ -24,10 +28,12 @@ int main(void) {
     printf("Ambient pressure: %f bar\n", ambient_pressure_bar);   
     printf("Inspired nitrogen pressure: %f bar\n", inspired_nitrogen_pressure_bar); 
 
-    // Haldane equation: nitrogen pressure in the tissue after time_min minutes at constant depth. 
-    double rate_constant_per_min = log(2.0) / half_life_min;
-    double new_pressure_nitrogen_bar = inspired_nitrogen_pressure_bar + (pressure_nitrogen_bar - inspired_nitrogen_pressure_bar) * exp(-rate_constant_per_min * time_min);
-    printf("New nitrogen pressure in the tissue: %f bar\n", new_pressure_nitrogen_bar);
-
+    // Haldane equation, applied to each of the 16 tissues: nitrogen pressure in the tissue after time_min minutes at constant depth.
+    for (int i = 0; i < 16; i++) {
+        double rate_constant_per_min = log(2.0) / half_life_min[i];
+        double new_pressure_nitrogen_bar = inspired_nitrogen_pressure_bar + (pressure_nitrogen_bar[i] - inspired_nitrogen_pressure_bar) * exp(-rate_constant_per_min * time_min);
+        printf("Tissue %d: %.5f bar\n", i + 1, new_pressure_nitrogen_bar);
+    }
+    
     return 0;
 }
