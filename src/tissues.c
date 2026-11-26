@@ -35,7 +35,7 @@ int main(void) {
         // Find the interval of the profile that contains the current time
         int interval = 0;
         for (int k = 0; k < 5; k++) {
-            if (current_time_min >= profile_time_min[k]) {
+            if (current_time_min + 1e-9 >= profile_time_min[k]) {   // The margin (1e-9) avoids rounding errors
                 interval = k;
             }
         }
@@ -55,15 +55,35 @@ int main(void) {
         // Nitrogen pressure in the air the diver breathes
         double inspired_nitrogen_pressure_bar = nitrogen_fraction * (ambient_pressure_bar - water_vapour_pressure_bar);
         
+        // Speed of the diver in this interval [m/min]
+        double depth_rate_m_per_min = (profile_depth_m[interval + 1] - profile_depth_m[interval])
+            / (profile_time_min[interval + 1] - profile_time_min[interval]);
+        // How fast the inspired nitrogen pressure changes [bar/min]
+        double inspired_rate_bar_per_min = nitrogen_fraction * pressure_per_meter_bar * depth_rate_m_per_min;
+        
 
-
-        // Haldane equation, applied to each of the 16 tissues: nitrogen pressure in the tissue after time_min minutes at constant depth.
+        // For each of the 16 tissues: nitrogen pressure after one time step
         for (int i = 0; i < 16; i++) {
-            double rate_constant_per_min = log(2.0) / half_life_min[i];
-            double new_pressure_nitrogen_bar = inspired_nitrogen_pressure_bar + (pressure_nitrogen_bar[i] - inspired_nitrogen_pressure_bar) * exp(-rate_constant_per_min * time_step_min);
-            pressure_nitrogen_bar[i] = new_pressure_nitrogen_bar;
+            double rate_constant_per_min = log(2.0) / half_life_min[i];  // Speed of gas exchange of this tissue, from its half-life
+            double new_pressure_nitrogen_bar;  // Nitrogen pressure in the tissue at the end of the step
+            
+            if (depth_rate_m_per_min == 0.0) {
+                // Constant depth: Haldane equation. The tissue moves towards the inspired nitrogen pressure.
+                new_pressure_nitrogen_bar = inspired_nitrogen_pressure_bar
+                    + (pressure_nitrogen_bar[i] - inspired_nitrogen_pressure_bar)
+                    * exp(-rate_constant_per_min * time_step_min);
+            } else {
+                // Changing depth (descent or ascent): Schreiner equation. Same idea, but the inspired pressure changes during the step.
+                new_pressure_nitrogen_bar = inspired_nitrogen_pressure_bar
+                    + inspired_rate_bar_per_min * (time_step_min - 1.0 / rate_constant_per_min)
+                    - (inspired_nitrogen_pressure_bar - pressure_nitrogen_bar[i] - inspired_rate_bar_per_min / rate_constant_per_min)
+                    * exp(-rate_constant_per_min * time_step_min);
+            }
+
+            pressure_nitrogen_bar[i] = new_pressure_nitrogen_bar;   
         }
     }
+    
     // Final nitrogen pressure in each tissue
     for (int i = 0; i < 16; i++) {
         printf("Tissue %d: %f bar\n", i + 1, pressure_nitrogen_bar[i]);
