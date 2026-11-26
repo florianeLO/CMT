@@ -15,9 +15,27 @@ int main(void) {
     double time_step_min = 10.0 / 60.0;   // one step = 10 seconds, written in minutes
     int number_of_steps = 165;   // 27,5 minutes × 6 pas par minute = 165 pas
 
-    // Half-lives of the 16 compartments of the ZH-L16C model
-    double half_life_min[16] = { 5.0, 8.0, 12.5, 18.5, 27.0, 38.3, 54.3, 77.0,
-        109.0, 146.0, 187.0, 239.0, 305.0, 390.0, 498.0, 635.0 };
+    // Coefficients of the 16 compartments of the ZH-L16C model, read from the data file
+    int compartment[16];
+    double half_life_min[16];
+    double coefficient_a_bar[16];
+    double coefficient_b[16];
+
+    FILE *coefficient_file = fopen("data/zhl16c_n2.csv", "r");
+    if (coefficient_file == NULL) {
+        printf("Error: cannot open data/zhl16c_n2.csv\n");
+        return 1;
+    }
+
+    char header_line[200];
+    fgets(header_line, 200, coefficient_file);   // skip the first line (column names)
+
+    for (int i = 0; i < 16; i++) {
+        fscanf(coefficient_file, "%d,%lf,%lf,%lf",
+            &compartment[i], &half_life_min[i], &coefficient_a_bar[i], &coefficient_b[i]);
+    }
+    fclose(coefficient_file);
+
 
     // Nitrogen pressure in each tissue: all start at the surface value
     double pressure_nitrogen_bar[16];
