@@ -60,6 +60,11 @@ int main(void) {
         pressure_nitrogen_bar[i] = 0.75112;  
     }
 
+    double max_gradient_percent[16];  // Highest percentage of the limit reached by each tissue during the dive
+    for (int i = 0; i < 16; i++) {
+        max_gradient_percent[i] = 0;  
+    }
+
 
     // Time loop: the dive is cut into small steps of time_step_min minutes
     for (int step = 0; step < number_of_steps; step++) {
@@ -79,10 +84,6 @@ int main(void) {
             + (profile_depth_m[interval + 1] - profile_depth_m[interval]) / (profile_time_min[interval + 1] - profile_time_min[interval])
              * (current_time_min - profile_time_min[interval]);
 
-        // Print the depth once per minute (every 6 steps) to check the profile
-        if (step % 6 == 0) {
-            printf("Time %.1f min: depth %.1f m\n", current_time_min, depth_m);
-        }
 
         // Ambient pressure at the diver's depth
         double ambient_pressure_bar = surface_pressure_bar + pressure_per_meter_bar * depth_m;
@@ -98,6 +99,15 @@ int main(void) {
 
         // For each of the 16 tissues: nitrogen pressure after one time step
         for (int i = 0; i < 16; i++) {
+            
+            double m_value_bar = coefficient_a_bar[i] + ambient_pressure_bar / coefficient_b[i];  // Max nitrogen pressure this tissue tolerates at the current depth 
+            double supersaturation_bar = pressure_nitrogen_bar[i] - ambient_pressure_bar;  // How much the tissue pressure exceeds the ambient pressure (negative = no risk)
+            double gradient_percent = 100 * supersaturation_bar / (m_value_bar - ambient_pressure_bar);
+            
+            if (gradient_percent > max_gradient_percent[i]){
+                max_gradient_percent[i] = gradient_percent;
+            }
+
             double rate_constant_per_min = log(2.0) / half_life_min[i];  // Speed of gas exchange of this tissue, from its half-life
             double new_pressure_nitrogen_bar;  // Nitrogen pressure in the tissue at the end of the step
             
@@ -120,7 +130,7 @@ int main(void) {
     
     // Final nitrogen pressure in each tissue
     for (int i = 0; i < 16; i++) {
-        printf("Tissue %d: %f bar\n", i + 1, pressure_nitrogen_bar[i]);
+        printf("Tissue %d: %f bar, max %.1f %%\n", i + 1, pressure_nitrogen_bar[i], max_gradient_percent[i]);
     }
 
 
