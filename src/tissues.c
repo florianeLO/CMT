@@ -66,6 +66,20 @@ int main(void) {
     }
 
 
+    FILE *output_file = fopen("results/tissues_output.csv", "w");
+    if (output_file == NULL) {
+        printf("Error: cannot open results/tissues_output.csv\n");
+        return 1;
+    }
+
+    // First line of the output file: column names
+    fprintf(output_file, "time_min,depth_m,ambient_pressure_bar");
+    for (int i = 0; i < 16; i++) {
+        fprintf(output_file, ",tissue_%d", i + 1);
+    }
+    fprintf(output_file, "\n");
+
+
     // Time loop: the dive is cut into small steps of time_step_min minutes
     for (int step = 0; step < number_of_steps; step++) {
         
@@ -97,8 +111,14 @@ int main(void) {
         double inspired_rate_bar_per_min = nitrogen_fraction * pressure_per_meter_bar * depth_rate_m_per_min;
         
 
+        // Start of a line in the output file: time, depth, ambient pressure
+        fprintf(output_file, "%f,%f,%f", current_time_min, depth_m, ambient_pressure_bar);
+        
+
         // For each of the 16 tissues: nitrogen pressure after one time step
         for (int i = 0; i < 16; i++) {
+            
+            fprintf(output_file, ",%f", pressure_nitrogen_bar[i]);   // nitrogen pressure of this tissue
             
             double m_value_bar = coefficient_a_bar[i] + ambient_pressure_bar / coefficient_b[i];  // Max nitrogen pressure this tissue tolerates at the current depth 
             double supersaturation_bar = pressure_nitrogen_bar[i] - ambient_pressure_bar;  // How much the tissue pressure exceeds the ambient pressure (negative = no risk)
@@ -126,7 +146,10 @@ int main(void) {
 
             pressure_nitrogen_bar[i] = new_pressure_nitrogen_bar;   
         }
+        fprintf(output_file, "\n");   // end of the line
     }
+
+    fclose(output_file);
     
     // Final nitrogen pressure in each tissue
     for (int i = 0; i < 16; i++) {
