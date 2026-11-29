@@ -7,13 +7,30 @@ int main(void) {
     double water_vapour_pressure_bar = 0.0627;
     double nitrogen_fraction = 0.7902;
 
-    // Dive profile: points (time, depth) joined by straight lines
-    double profile_time_min[6] = { 0.0, 1.5, 21.5, 24.0, 27.0, 27.5 };
-    double profile_depth_m[6] = { 0.0, 30.0, 30.0, 5.0, 5.0, 0.0 };
+    // Dive profile, read from the data file: points (time, depth) joined by straight lines
+    double profile_time_min[100];
+    double profile_depth_m[100];    // 100 = maximum number of points
+    int number_of_points = 0;   // counts the points read so far (0 before reading the file)
 
-    double total_time_min = 27.5;   // total dive time
-    double time_step_min = 10.0 / 60.0;   // one step = 10 seconds, written in minutes
-    int number_of_steps = 165;   // 27,5 minutes × 6 pas par minute = 165 pas
+    FILE *profile_file = fopen("data/profile_example.csv", "r");
+    if (profile_file == NULL) {
+        printf("Error: cannot open data/profile_example.csv\n");
+        return 1;
+    }
+
+    char profile_header_line[200];
+    fgets(profile_header_line, 200, profile_file);   // skip the first line  
+
+    // Read one point per line until the end of the file 
+    while (number_of_points < 100 && fscanf(profile_file, "%lf,%lf", &profile_time_min[number_of_points], &profile_depth_m[number_of_points]) == 2) {
+        number_of_points = number_of_points + 1;
+    }
+    fclose(profile_file);
+
+    double total_time_min = profile_time_min[number_of_points - 1];   // total dive time = time of the last point
+    double time_step_min = 10.0 / 60.0;   // one step = 10 sec = 10/60 min
+    int number_of_steps = total_time_min / time_step_min + 0.5;  // + 0.5 rounds to the nearest whole number
+    printf("Time: %f min \n", total_time_min);
 
     // Coefficients of the 16 compartments of the ZH-L16C model, read from the data file
     int compartment[16];
@@ -28,7 +45,7 @@ int main(void) {
     }
 
     char header_line[200];
-    fgets(header_line, 200, coefficient_file);   // skip the first line (column names)
+    fgets(header_line, 200, coefficient_file);   
 
     for (int i = 0; i < 16; i++) {
         fscanf(coefficient_file, "%d,%lf,%lf,%lf",
@@ -40,9 +57,8 @@ int main(void) {
     // Nitrogen pressure in each tissue: all start at the surface value
     double pressure_nitrogen_bar[16];
     for (int i = 0; i < 16; i++) {
-        pressure_nitrogen_bar[i] = 0.75112;  }
-    
-    printf("Time: %f min \n", total_time_min);
+        pressure_nitrogen_bar[i] = 0.75112;  
+    }
 
 
     // Time loop: the dive is cut into small steps of time_step_min minutes
@@ -52,7 +68,7 @@ int main(void) {
 
         // Find the interval of the profile that contains the current time
         int interval = 0;
-        for (int k = 0; k < 5; k++) {
+        for (int k = 0; k < number_of_points - 1; k++) {
             if (current_time_min + 1e-9 >= profile_time_min[k]) {   // The margin (1e-9) avoids rounding errors
                 interval = k;
             }
