@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <math.h>
 
-int main(void) {
+int main(void) { 
     double surface_pressure_bar = 1.01325;
     double pressure_per_meter_bar = 0.1;
     double water_vapour_pressure_bar = 0.0627;
