@@ -31,6 +31,16 @@ int main(void) {
     double ambient_pressure_bar;
     double tissue_pressure_bar[16];
 
+    // output file  
+    FILE *output_file = fopen("results/bubble_output.csv", "w");
+    if (output_file == NULL) {
+        printf("Error\n");
+        return 1;
+    }
+
+    fprintf(output_file, "time_min,radius_um\n");  // first line of the output file: column names
+
+
     // Read one line per loop
     while (fscanf(tissue_file, "%lf,%lf,%lf", &time_min, &depth_m, &ambient_pressure_bar) == 3) {
         for (int i = 0; i < 16; i++) {
@@ -40,7 +50,7 @@ int main(void) {
         double ambient_pressure_Pa = ambient_pressure_bar * 100000;
         double tissue_pressure_Pa = tissue_pressure_bar[4] * 100000;
         
-        printf("%f  %f\n", time_min, radius_m * 1e6);   // Time [min] and radius [µm] at the start of this step
+        fprintf(output_file,"%f,%f\n", time_min, radius_m * 1e6);   // write time and radius [µm] to the output file
 
 
         // The radius over the next 10 s  (Euler method)
@@ -61,6 +71,7 @@ int main(void) {
     }
 
     fclose(tissue_file);  
+    fclose(output_file);
 
     return 0;
 }
