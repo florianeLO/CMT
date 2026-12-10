@@ -35,7 +35,7 @@ from generate_profiles import (DEPTHS, ASCENT_RATES, STOPS,  # noqa: E402
                                build_profile, scenario_name, write_profile)
 
 C_SOURCE = SRC / "tissues.c"
-EXE = ROOT / "bin" / "tissues"
+EXE = ROOT / "bin" / ("tissues.exe" if sys.platform == "win32" else "tissues")
 COEF = ROOT / "data" / "zhl16c_n2.csv"
 PROFILES = ROOT / "profiles"
 RESULTS = ROOT / "results"
