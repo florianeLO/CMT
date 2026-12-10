@@ -22,6 +22,8 @@ Templates for .tex and .odt formats are provided in "docs/". The formatting can 
 
 Describe the operating system, programs (MATLAB/Python/C), version numbers, and external packages that need to be installed to run the program. Canonically, it should run on the SIE Linux VDI, but if you require a different configuration (e.g., more updated MATLAB version) you can state it here.
 
+Python 3 with the decotengu package (python -m pip install decotengu), only needed for the verification script.
+
 ### Build
 
 Describe how the C program should be compiled (using gcc or mex). The executable or shared object file can be placed in the "bin/" directory.
@@ -29,6 +31,8 @@ Describe how the C program should be compiled (using gcc or mex). The executable
 ### Execute
 
 Describe how the program should be executed. Ideally, it will be automated to one line of code in a terminal running Bash (e.g., `matlab -batch src/myscript`), with the outputs generated to "results/".
+
+To verify the tissue model against DecoTengu: python src/compare_decotengu.py
 
 ## Contributors
 
