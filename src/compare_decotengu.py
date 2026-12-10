@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-compare_decotengu.py - Vérification des 16 compartiments contre DecoTengu (issue #12).
+compare_decotengu.py - Vérification des 16 compartiments contre DecoTengu (issue #39).
 
 DecoTengu (https://wrobell.dcmod.org/decotengu/) est une implémentation indépendante du
 modèle ZH-L16C. On lui fait calculer le même profil, segment par segment (l'équation de
