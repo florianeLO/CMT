@@ -1,1 +1,24 @@
+# Executables et objets compiles (le depot ne contient pas de binaires :
+# bin/ est reconstruit par la commande de build, voir README)
+bin/*
+!bin/.gitkeep
 *.exe
+*.o
+*.obj
+*.out
+
+# Sorties du programme (regenerees par `python src/main.py`)
+results/*
+!results/.gitkeep
+profiles/*
+!profiles/.gitkeep
+
+# Caches Python et outils
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+
+# Systeme
+.DS_Store
+Thumbs.db

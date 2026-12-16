@@ -1,77 +1,213 @@
-#include <stdio.h> 
+/*
+ * bubble.c - Growth and dissolution of a single spherical nitrogen bubble
+ *            along a dive profile already computed by tissues.c.
+ *
+ * The bubble sits in the tissue that is the most supersaturated at each
+ * instant (the leading compartment of the ZH-L16C model). Its radius follows
+ * the quasi-stationary Epstein-Plesset equation for a diffusion-driven
+ * bubble:
+ *
+ *     dR/dt = D * L * (P_tissue - P_bubble) / (R * P_bubble)
+ *     P_bubble = P_ambient + 2 * sigma / R          (Laplace)
+ *
+ * The transient term of the full Epstein-Plesset solution, in
+ * 1/sqrt(pi*D*t), is neglected: it matters only in the first instants after
+ * nucleation, which are short compared with an ascent of several minutes.
+ * The nucleus is assumed not to disappear, so the radius is never allowed to
+ * fall below its initial value.
+ *
+ * Usage:
+ *   bubble <tissues_output.csv> <output.csv> <summary.csv> [initial_radius_um]
+ *
+ * The output file holds the radius over time; the summary file holds the
+ * indicators of the whole dive: the largest radius reached, when it happens,
+ * and the radius at the moment the diver surfaces.
+ *
+ * The driving tension is read from the column p_leading_bar written by
+ * tissues.c, so the bubble always follows the most supersaturated
+ * compartment, which changes during the dive.
+ *
+ * Sources of the model and of the parameters:
+ *   Epstein, P. S., Plesset, M. S. (1950). On the stability of gas bubbles in
+ *     liquid-gas solutions. J. Chem. Phys. 18(11), 1505-1509.   (equation)
+ *   Gernhardt, M. L. (1985). Tissue gas bubble dynamics during hypobaric
+ *     exposures. SAE Technical Paper 851337.          (surface tension, radius)
+ *   Van Liew, H. D., Burkard, M. E. (1993). Density of decompression bubbles
+ *     and competition for gas among bubbles, tissue, and blood.
+ *     J. Appl. Physiol. 75(5), 2293-2301.             (diffusion, solubility)
+ */
+#include <stdio.h>
+#include <stdlib.h>
 
-int main(void) {
+#define N_COMPARTMENTS 16
+#define PA_PER_BAR 100000.0
 
-    // Bubble model constants 
-    double surface_tension = 0.05;   // surface tension of the tissue [N/m]
-    double diffusion = 2e-9;        // nitrogen diffusion inside the tissue [m^2/s]
-    double ostwald_solubility = 0.0165;      // nitrogen solubility inside the tissue 
-    double initial_radius_m = 5e-6;          // radius of the initial bubble nucleus [m]
+/* Tissue properties for nitrogen (see the sources in the header) */
+#define SURFACE_TENSION_N_PER_M   0.05     /* sigma, tissue-bubble interface */
+#define DIFFUSION_M2_PER_S        2e-9     /* D, nitrogen in the tissue */
+#define OSTWALD_SOLUBILITY        0.0165   /* L, nitrogen in the tissue */
+#define DEFAULT_RADIUS_UM         5.0      /* R0, radius of the initial nucleus */
 
-    // Time steps
-    double line_step_s = 10.0;               // time between two lines of the file [s]
-    int number_of_steps = 1000;          // each line step is cut into small steps
-    double step_s = line_step_s / number_of_steps;   // = 0.01 s
+/* Integration: each line of the input file covers 10 s, cut into small steps */
+#define LINE_STEP_S        10.0
+#define SUBSTEPS_PER_LINE  1000            /* -> 0.01 s, stable for this equation */
 
-    double radius_m = initial_radius_m;     // current bubble radius 
+/*
+ * Radius after one sub-step of the Euler method [m].
+ * Pressures in Pa, radius in m, step in s.
+ */
+static double update_radius(double radius_m, double tissue_pressure_pa,
+                            double ambient_pressure_pa, double step_s,
+                            double minimum_radius_m)
+{
+    /* Pressure inside the bubble: ambient pressure plus the Laplace term */
+    double bubble_pressure_pa = ambient_pressure_pa
+                              + 2.0 * SURFACE_TENSION_N_PER_M / radius_m;
 
+    double growth_rate_m_per_s = DIFFUSION_M2_PER_S * OSTWALD_SOLUBILITY
+                               * (tissue_pressure_pa - bubble_pressure_pa)
+                               / (radius_m * bubble_pressure_pa);
 
-    FILE*tissue_file = fopen("results/tissues_output.csv", "r");
+    double new_radius_m = radius_m + growth_rate_m_per_s * step_s;
 
-    if (tissue_file == NULL) {
-        printf("Error");
+    /* The nucleus never disappears */
+    if (new_radius_m < minimum_radius_m) {
+        new_radius_m = minimum_radius_m;
+    }
+    return new_radius_m;
+}
+
+int main(int argc, char *argv[])
+{
+    if (argc != 4 && argc != 5) {
+        fprintf(stderr,
+                "Usage: %s <tissues_output.csv> <output.csv> <summary.csv> "
+                "[initial_radius_um]\n", argv[0]);
         return 1;
     }
+    const char *input_path = argv[1];
+    const char *output_path = argv[2];
+    const char *summary_path = argv[3];
+    double initial_radius_um = (argc == 5) ? atof(argv[4]) : DEFAULT_RADIUS_UM;
 
-    char header_line[1000];
-    fgets(header_line, sizeof header_line, tissue_file);
+    if (initial_radius_um <= 0.0) {
+        fprintf(stderr, "Error: the initial radius must be positive\n");
+        return 1;
+    }
+    double initial_radius_m = initial_radius_um * 1e-6;
 
-    double time_min;
-    double depth_m;
-    double ambient_pressure_bar;
-    double tissue_pressure_bar[16];
-
-    // output file  
-    FILE *output_file = fopen("results/bubble_output.csv", "w");
+    FILE *input_file = fopen(input_path, "r");
+    if (input_file == NULL) {
+        fprintf(stderr, "Error: cannot open %s\n", input_path);
+        return 1;
+    }
+    FILE *output_file = fopen(output_path, "w");
     if (output_file == NULL) {
-        printf("Error\n");
+        fprintf(stderr, "Error: cannot write %s\n", output_path);
+        fclose(input_file);
         return 1;
     }
 
-    fprintf(output_file, "time_min,radius_um\n");  // first line of the output file: column names
+    char header_line[2000];
+    if (fgets(header_line, sizeof header_line, input_file) == NULL) {
+        fprintf(stderr, "Error: %s is empty\n", input_path);
+        fclose(input_file);
+        fclose(output_file);
+        return 1;
+    }
 
+    fprintf(output_file, "time_min,depth_m,radius_um,p_leading_bar,gf_max\n");
 
-    // Read one line per loop
-    while (fscanf(tissue_file, "%lf,%lf,%lf", &time_min, &depth_m, &ambient_pressure_bar) == 3) {
-        for (int i = 0; i < 16; i++) {
-            fscanf(tissue_file, ",%lf", &tissue_pressure_bar[i]);
-        }
+    double radius_m = initial_radius_m;
+    double largest_radius_um = initial_radius_um;
+    double time_of_largest_min = 0.0;
+    double step_s = LINE_STEP_S / SUBSTEPS_PER_LINE;
+    int number_of_lines = 0;
 
-        double ambient_pressure_Pa = ambient_pressure_bar * 100000;
-        double tissue_pressure_Pa = tissue_pressure_bar[4] * 100000;
-        
-        fprintf(output_file,"%f,%f\n", time_min, radius_m * 1e6);   // write time and radius [µm] to the output file
+    /*
+     * Radius at the moment the diver surfaces. Secondary indicator only: a
+     * fast ascent leaves the bubble less time to grow before surfacing, so it
+     * is biased by the duration of the ascent (see README).
+     */
+    double radius_at_surface_um = initial_radius_um;
+    int has_been_deep = 0;         /* the diver has left the surface */
+    int has_surfaced = 0;          /* and has come back to it */
 
+    /* One line of the tissues file per loop */
+    double time_min, depth_m, ambient_pressure_bar;
+    while (fscanf(input_file, "%lf,%lf,%lf",
+                  &time_min, &depth_m, &ambient_pressure_bar) == 3) {
 
-        // The radius over the next 10 s  (Euler method)
-        for (int k = 0; k < number_of_steps; k++) {
-            // Pressure inside the bubble: ambient pressure + surface tension (Laplace)
-            double bubble_pressure_pa = ambient_pressure_Pa + 2 * surface_tension / radius_m;
-
-            // Rate of change of the radius : dR/dt in m/s using Epstein–Plesset model
-            double radius_growth_rate = diffusion * ostwald_solubility * (tissue_pressure_Pa - bubble_pressure_pa) / (radius_m * bubble_pressure_pa);
-
-            radius_m = radius_m + radius_growth_rate * step_s;
-
-            // The nucleus never disappears: the radius stays at least the initial radius
-            if (radius_m < initial_radius_m) {
-                radius_m = initial_radius_m;
+        /* The 16 compartment pressures are not needed here, only skipped */
+        double compartment_pressure_bar;
+        for (int i = 0; i < N_COMPARTMENTS; i++) {
+            if (fscanf(input_file, ",%lf", &compartment_pressure_bar) != 1) {
+                fprintf(stderr, "Error: line %d of %s is incomplete\n",
+                        number_of_lines + 2, input_path);
+                fclose(input_file);
+                fclose(output_file);
+                return 1;
             }
         }
+
+        /* Driving tension: the most supersaturated compartment at this instant */
+        double leading_pressure_bar, gf_max, ceiling_m;
+        int leading_compartment;
+        if (fscanf(input_file, ",%lf,%lf,%d,%lf", &leading_pressure_bar, &gf_max,
+                   &leading_compartment, &ceiling_m) != 4) {
+            fprintf(stderr, "Error: line %d of %s has no indicator columns\n",
+                    number_of_lines + 2, input_path);
+            fclose(input_file);
+            fclose(output_file);
+            return 1;
+        }
+        number_of_lines++;
+
+        fprintf(output_file, "%.6f,%.6f,%.6f,%.6f,%.6f\n",
+                time_min, depth_m, radius_m * 1e6, leading_pressure_bar, gf_max);
+
+        if (depth_m > 0.1) {
+            has_been_deep = 1;
+        } else if (has_been_deep && !has_surfaced) {
+            radius_at_surface_um = radius_m * 1e6;
+            has_surfaced = 1;
+        }
+
+        /* Radius over the 10 s that follow (Euler method) */
+        double tissue_pressure_pa = leading_pressure_bar * PA_PER_BAR;
+        double ambient_pressure_pa = ambient_pressure_bar * PA_PER_BAR;
+        for (int k = 0; k < SUBSTEPS_PER_LINE; k++) {
+            radius_m = update_radius(radius_m, tissue_pressure_pa,
+                                     ambient_pressure_pa, step_s, initial_radius_m);
+        }
+        if (radius_m * 1e6 > largest_radius_um) {
+            largest_radius_um = radius_m * 1e6;
+            time_of_largest_min = time_min;
+        }
     }
 
-    fclose(tissue_file);  
+    fclose(input_file);
     fclose(output_file);
+
+    if (number_of_lines == 0) {
+        fprintf(stderr, "Error: no data line read in %s\n", input_path);
+        return 1;
+    }
+
+    /* Indicators of the whole dive, in a one-line file read by the Python layer */
+    FILE *summary_file = fopen(summary_path, "w");
+    if (summary_file == NULL) {
+        fprintf(stderr, "Error: cannot write the summary file %s\n", summary_path);
+        return 1;
+    }
+    fprintf(summary_file,
+            "initial_radius_um,radius_max_um,t_radius_max_min,radius_at_surface_um\n");
+    fprintf(summary_file, "%.4f,%.4f,%.2f,%.4f\n", initial_radius_um,
+            largest_radius_um, time_of_largest_min, radius_at_surface_um);
+    fclose(summary_file);
+
+    printf("bubble R0 %.2f um: %d lines, radius_max %.4f um at %.2f min\n",
+           initial_radius_um, number_of_lines, largest_radius_um, time_of_largest_min);
 
     return 0;
 }

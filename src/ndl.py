@@ -1,57 +1,55 @@
 #!/usr/bin/env python3
-"""
-ndl.py - Limite sans palier (no-decompression limit, NDL) du modèle, par profondeur.
+"""No-decompression limit of the model, depth by depth.
 
-On simule une longue plongée carrée avec tissues.c et on cherche le premier instant
-où le plafond (ceiling_m) devient positif : à partir de là, une remontée directe à la
-surface dépasserait la M-value d'au moins un compartiment.
+A very long square dive is simulated and we look for the first instant at which
+the ceiling becomes positive: from then on, a direct ascent to the surface
+would cross the M-value of at least one compartment.
 
-Le temps est compté à partir de la fin de la descente (temps passé au fond).
-Les temps au fond des scénarios sont ensuite choisis comme une même fraction de cette
-limite pour chaque profondeur (voir BOTTOM_FRACTION), ce qui rend les profondeurs
-comparables entre elles.
+The bottom time of the scenarios is then set to the same fraction of that limit
+at every depth, which makes the depths comparable with each other instead of
+comparing dives carrying very different nitrogen loads.
 """
-import shutil
 import tempfile
 from pathlib import Path
 
-import main as M
-from generate_profiles import DESCENT_RATE, q, write_profile
+import runner
+from dive_profiles import DESCENT_RATE, q, write_profile
 
-BOTTOM_FRACTION = 0.8      # temps au fond = 80 % de la limite sans palier
+BOTTOM_FRACTION = 0.8        # bottom time = 80 % of the no-decompression limit
+MAX_BOTTOM_MIN = 300.0       # simulated duration used to search for the limit
 _CACHE = {}
 
 
-def bottom_time_limit(depth, max_bottom_min=300.0):
-    """Temps maximal au fond [min] avant que le plafond devienne positif."""
+def bottom_time_limit(depth):
+    """Longest time at the bottom [min] before the ceiling becomes positive."""
     if depth in _CACHE:
         return _CACHE[depth]
-    a, b = M.load_coefficients()
-    t_desc = q(depth / DESCENT_RATE)
-    pts = [(0.0, 0.0), (t_desc, depth), (t_desc + q(max_bottom_min), depth),
-           (t_desc + q(max_bottom_min) + q(depth / 10.0), 0.0),
-           (t_desc + q(max_bottom_min) + q(depth / 10.0) + q(10), 0.0)]
+
+    descent_min = q(depth / DESCENT_RATE)
+    points = [(0.0, 0.0), (descent_min, depth),
+              (descent_min + q(MAX_BOTTOM_MIN), depth),
+              (descent_min + q(MAX_BOTTOM_MIN) + q(depth / 10.0), 0.0)]
+
     with tempfile.TemporaryDirectory() as tmp:
-        w = Path(tmp)
-        (w / "data").mkdir()
-        (w / "results").mkdir()
-        shutil.copy(M.COEF, w / "data" / "zhl16c_n2.csv")
-        write_profile(w / "p.csv", pts)
-        rows = M.post_process(M.run_model(w / "p.csv", w), a, b)
-    first = next(r for r in rows if float(r["ceiling_m"]) > 0.0)
-    limit = float(first["time_min"]) - t_desc
-    _CACHE[depth] = limit
-    return limit
+        work = Path(tmp)
+        write_profile(work / "profile.csv", points)
+        rows = runner.read_csv(runner.run_tissues(work / "profile.csv",
+                                                  work / "tissues.csv"))
+
+    saturated = next(r for r in rows if r["ceiling_m"] > 0.0)
+    _CACHE[depth] = saturated["time_min"] - descent_min
+    return _CACHE[depth]
 
 
 def bottom_time(depth, fraction=BOTTOM_FRACTION):
-    """Temps au fond d'un scénario, arrondi à la minute inférieure (au moins 1 min)."""
+    """Bottom time of a scenario [min], rounded down to the minute."""
     return max(int(bottom_time_limit(depth) * fraction), 1)
 
 
 if __name__ == "__main__":
-    M.compile_c()
-    print("profondeur [m] | limite sans palier au fond [min] | temps au fond à %.0f %% [min]"
-          % (100 * BOTTOM_FRACTION))
-    for d in (18, 25, 30, 40):
-        print(f"{d:14d} | {bottom_time_limit(d):33.1f} | {bottom_time(d):d}")
+    from dive_profiles import DEPTHS
+    runner.build()
+    print(f"depth [m] | no-decompression limit [min] | bottom time used "
+          f"at {100 * BOTTOM_FRACTION:.0f} % [min]")
+    for d in DEPTHS:
+        print(f"{d:9d} | {bottom_time_limit(d):28.1f} | {bottom_time(d):d}")

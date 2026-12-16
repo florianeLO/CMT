@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Tests de tissues.c (issue #35) : le code C est comparé à des solutions exactes.
+Tests of the C programs: comparison with exact solutions and checks of
+internal consistency.
 
-Lancer depuis la racine du projet :
-    python3 tests/test_tissues.py
-Chaque test affiche OK ou échoue avec un message.
+    python tests/test_tissues.py
+
+Each test prints OK or fails with a message. The tests use the same constants
+as the code, so they check the equations rather than numbers copied by hand.
 """
 import math
-import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -15,109 +16,154 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-import main as M                                  # noqa: E402
-from generate_profiles import write_profile       # noqa: E402
+import runner                                                    # noqa: E402
+from constants import (N_COMPARTMENTS, STEP_MIN,                 # noqa: E402
+                       COEFFICIENTS, inspired_nitrogen)
+from dive_profiles import q, write_profile                       # noqa: E402
 
-P_SURF, BAR_PER_M, P_H2O, F_N2 = 1.01325, 0.1, 0.0627, 0.7902
 HALF_TIMES = []
-with open(M.COEF) as f:
-    next(f)
-    for line in f:
-        HALF_TIMES.append(float(line.split(",")[1]))
+with open(COEFFICIENTS) as _f:
+    next(_f)
+    for _line in _f:
+        HALF_TIMES.append(float(_line.split(",")[1]))
 
 
-def run(pts):
-    """Exécute tissues.c sur un profil, retourne les lignes de sortie (floats)."""
-    a, b = M.load_coefficients()
+def simulate(points, initial_radius_um=None):
+    """Run tissues then bubble on one profile; return (tissue rows, bubble rows)."""
     with tempfile.TemporaryDirectory() as tmp:
-        w = Path(tmp)
-        (w / "data").mkdir()
-        (w / "results").mkdir()
-        shutil.copy(M.COEF, w / "data" / "zhl16c_n2.csv")
-        write_profile(w / "p.csv", pts)
-        return M.post_process(M.run_model(w / "p.csv", w), a, b)
-
-
-def p_inspired(depth):
-    return F_N2 * (P_SURF + BAR_PER_M * depth - P_H2O)
+        work = Path(tmp)
+        write_profile(work / "profile.csv", points)
+        tissues = runner.run_tissues(work / "profile.csv", work / "tissues.csv")
+        bubble = runner.run_bubble(tissues, work / "bubble.csv", initial_radius_um)
+        return runner.read_csv(tissues), runner.read_csv(bubble)
 
 
 def test_surface_equilibrium():
-    """Au surface, les tissus restent à la pression d'équilibre 0.75112 bar."""
-    rows = run([(0.0, 0.0), (60.0, 0.0)])
-    for r in rows:
-        for i in range(16):
-            assert abs(float(r[f"p_t{i + 1}_bar"]) - 0.75112) < 1e-4, "dérive au surface"
-    print("OK  équilibre en surface")
+    """At the surface the compartments stay at the equilibrium pressure."""
+    expected = inspired_nitrogen(0.0)
+    rows, _ = simulate([(0.0, 0.0), (60.0, 0.0)])
+    for row in rows:
+        for i in range(N_COMPARTMENTS):
+            assert abs(row[f"p_t{i + 1}_bar"] - expected) < 1e-6, "drift at the surface"
+    print(f"OK  equilibrium at the surface ({expected:.6f} bar)")
+
+
+def test_profile_fully_covered():
+    """The output covers the whole profile, down to its last instant."""
+    total = 40.0
+    rows, bubble = simulate([(0.0, 0.0), (2.0, 20.0), (total, 0.0)])
+    assert abs(rows[-1]["time_min"] - total) < STEP_MIN, \
+        f"the output stops at {rows[-1]['time_min']:.2f} min instead of {total}"
+    assert len(bubble) == len(rows), "bubble and tissue files have different lengths"
+    print(f"OK  profile covered up to {rows[-1]['time_min']:.2f} min")
 
 
 def test_haldane_constant_depth():
-    """À profondeur constante : p(t) = p_i + (p_0 - p_i) exp(-k t) (équation de Haldane)."""
-    depth = 30.0
-    t_desc = 100.0 / 60.0                      # descente à 18 m/min, sur la grille de 10 s
-    rows = run([(0.0, 0.0), (t_desc, depth), (t_desc + 40.0, depth)])
-    # état au début du palier de fond = ligne à t_desc
-    start = min(rows, key=lambda r: abs(float(r["time_min"]) - t_desc))
+    """At constant depth: p(t) = p_i + (p_0 - p_i) exp(-k t)."""
+    depth, descent = 30.0, q(30.0 / 18.0)
+    rows, _ = simulate([(0.0, 0.0), (descent, depth), (descent + 40.0, depth)])
+    start = min(rows, key=lambda r: abs(r["time_min"] - descent))
     end = rows[-1]
-    dt = float(end["time_min"]) - float(start["time_min"])
+    duration = end["time_min"] - start["time_min"]
+    inspired = inspired_nitrogen(depth)
+
     worst = 0.0
-    for i in range(16):
+    for i in range(N_COMPARTMENTS):
         k = math.log(2.0) / HALF_TIMES[i]
-        p0 = float(start[f"p_t{i + 1}_bar"])
-        exact = p_inspired(depth) + (p0 - p_inspired(depth)) * math.exp(-k * dt)
-        worst = max(worst, abs(exact - float(end[f"p_t{i + 1}_bar"])))
-    assert worst < 2e-5, f"écart Haldane trop grand : {worst:.2e} bar"
-    print(f"OK  Haldane à profondeur constante (écart max {worst:.1e} bar)")
+        exact = inspired + (start[f"p_t{i + 1}_bar"] - inspired) * math.exp(-k * duration)
+        worst = max(worst, abs(exact - end[f"p_t{i + 1}_bar"]))
+    assert worst < 2e-5, f"Haldane difference too large: {worst:.2e} bar"
+    print(f"OK  Haldane at constant depth (largest difference {worst:.1e} bar)")
 
 
 def test_schreiner_vs_numerical_integration():
-    """Pendant une descente : comparaison avec une intégration numérique fine de
-    dp/dt = k (p_i(t) - p), où p_i varie linéairement (équation de Schreiner)."""
+    """During the descent: comparison with a fine numerical integration of
+    dp/dt = k (p_i(t) - p), where p_i changes linearly."""
     depth = 40.0
-    t_end = round(depth / 18.0 * 6) / 6          # durée de descente calée sur la grille de 10 s
-    rows = run([(0.0, 0.0), (t_end, depth), (t_end + 10.0, depth)])
-    row = min(rows, key=lambda r: abs(float(r["time_min"]) - t_end))
-    n = 200000
-    h = t_end / n
+    descent = q(depth / 18.0)
+    rows, _ = simulate([(0.0, 0.0), (descent, depth), (descent + 10.0, depth)])
+    row = min(rows, key=lambda r: abs(r["time_min"] - descent))
+
+    steps = 200000
+    h = descent / steps
     worst = 0.0
-    for i in range(16):
+    for i in range(N_COMPARTMENTS):
         k = math.log(2.0) / HALF_TIMES[i]
-        p = F_N2 * (P_SURF - P_H2O)
-        for j in range(n):                                   # Runge-Kutta d'ordre 2
+        p = inspired_nitrogen(0.0)
+        for j in range(steps):                        # second-order Runge-Kutta
             t = j * h
-            f1 = k * (p_inspired(depth * t / t_end) - p)
-            f2 = k * (p_inspired(depth * (t + h / 2) / t_end) - (p + h / 2 * f1))
+            f1 = k * (inspired_nitrogen(depth * t / descent) - p)
+            f2 = k * (inspired_nitrogen(depth * (t + h / 2) / descent) - (p + h / 2 * f1))
             p += h * f2
-        worst = max(worst, abs(p - float(row[f"p_t{i + 1}_bar"])))
-    assert worst < 5e-4, f"écart Schreiner trop grand : {worst:.2e} bar"
-    print(f"OK  Schreiner pendant la descente (écart max {worst:.1e} bar)")
+        worst = max(worst, abs(p - row[f"p_t{i + 1}_bar"]))
+    assert worst < 5e-4, f"Schreiner difference too large: {worst:.2e} bar"
+    print(f"OK  Schreiner during the descent (largest difference {worst:.1e} bar)")
 
 
 def test_long_dive_saturates():
-    """Après très longtemps à profondeur constante, tous les tissus tendent vers p_inspirée."""
-    depth = 20.0
-    t_desc = round(depth / 18.0 * 6) / 6
-    rows = run([(0.0, 0.0), (t_desc, depth), (10000.0, depth)])
-    last = rows[-1]
-    for i in range(16):
-        assert abs(float(last[f"p_t{i + 1}_bar"]) - p_inspired(depth)) < 1e-3
-    print("OK  saturation après une très longue plongée")
+    """After a very long time at constant depth every compartment saturates."""
+    depth, descent = 20.0, q(20.0 / 18.0)
+    rows, _ = simulate([(0.0, 0.0), (descent, depth), (10000.0, depth)])
+    for i in range(N_COMPARTMENTS):
+        assert abs(rows[-1][f"p_t{i + 1}_bar"] - inspired_nitrogen(depth)) < 1e-3
+    print("OK  saturation after a very long dive")
 
 
-def test_ascent_gradient_factor_sign():
-    """gf_max est négatif au fond (sous-saturé) et positif juste après la remontée
-    d'une plongée longue."""
-    t_d = 100.0 / 60.0
-    rows = run([(0.0, 0.0), (t_d, 30.0), (t_d + 15.0, 30.0), (t_d + 15.0 + 3.0, 0.0),
-                (t_d + 15.0 + 3.0 + 10.0, 0.0)])
-    assert float(rows[len(rows) // 3]["gf_max"]) < 0.0
-    assert max(float(r["gf_max"]) for r in rows) > 0.0
-    print("OK  signe du gradient factor")
+def test_leading_compartment_is_the_worst():
+    """The p_leading_bar column is the pressure of the compartment of highest gf."""
+    descent = q(30.0 / 18.0)
+    rows, _ = simulate([(0.0, 0.0), (descent, 30.0), (descent + 15.0, 30.0),
+                        (descent + 18.0, 0.0), (descent + 28.0, 0.0)])
+    seen = set()
+    for row in rows:
+        leading = int(row["leading_cpt"])
+        seen.add(leading)
+        assert abs(row["p_leading_bar"] - row[f"p_t{leading}_bar"]) < 1e-9, \
+            "p_leading_bar does not match the leading compartment"
+    print(f"OK  leading compartment consistent (compartments seen: {sorted(seen)})")
+
+
+def test_gradient_factor_sign():
+    """gf_max is negative at the bottom and positive after the ascent."""
+    descent = q(30.0 / 18.0)
+    rows, _ = simulate([(0.0, 0.0), (descent, 30.0), (descent + 15.0, 30.0),
+                        (descent + 18.0, 0.0), (descent + 28.0, 0.0)])
+    assert rows[len(rows) // 3]["gf_max"] < 0.0, "gf should be negative at the bottom"
+    assert max(r["gf_max"] for r in rows) > 0.0, "gf should become positive"
+    print("OK  sign of the gradient factor")
+
+
+def test_bubble_stays_at_nucleus_when_undersaturated():
+    """Without supersaturation the bubble stays at the radius of the nucleus."""
+    radius = 5.0
+    _, bubble = simulate([(0.0, 0.0), (2.0, 30.0), (32.0, 30.0)], initial_radius_um=radius)
+    assert max(r["radius_um"] for r in bubble) <= radius + 1e-9, \
+        "the bubble grows although the tissues are not supersaturated"
+    print(f"OK  bubble stable at the nucleus ({radius:g} um) without supersaturation")
+
+
+def test_bubble_grows_after_fast_ascent():
+    """After a fast ascent from a loaded dive the bubble grows."""
+    descent = q(40.0 / 18.0)
+    points = [(0.0, 0.0), (descent, 40.0), (descent + 20.0, 40.0),
+              (descent + 20.0 + q(40.0 / 18.0), 0.0),
+              (descent + 20.0 + q(40.0 / 18.0) + 30.0, 0.0)]
+    _, bubble = simulate(points, initial_radius_um=5.0)
+    largest = max(r["radius_um"] for r in bubble)
+    assert largest > 5.0, "the bubble does not grow"
+    print(f"OK  growth after a fast ascent (largest radius {largest:.1f} um)")
 
 
 if __name__ == "__main__":
-    M.compile_c()
-    for name, fn in sorted(globals().items()):
-        if name.startswith("test_") and callable(fn):
-            fn()
-    print("\nTous les tests sont passés.")
+    runner.build(verbose=False)
+    failures = 0
+    for name, function in sorted(globals().items()):
+        if name.startswith("test_") and callable(function):
+            try:
+                function()
+            except AssertionError as error:
+                failures += 1
+                print(f"FAILED  {name}: {error}")
+    if failures:
+        sys.exit(f"\n{failures} test(s) failed.")
+    print("\nAll tests passed.")
