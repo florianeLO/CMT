@@ -176,6 +176,11 @@ outputs: `bin/`, `profiles/` and `results/` are rebuilt by the commands above.
 Model design, validation and writing were shared; each member reviewed the
 other's code.
 
+Most of the work was done side by side on a single computer, so the commit
+history does not reflect this division: a session worked on by both of us is
+committed from whichever account was logged in on that machine. The list above
+is the accurate record of who did what.
+
 ## Acknowledgments
 
 ### Data sources

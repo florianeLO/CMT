@@ -314,6 +314,12 @@ analytical test cases. The model design, the choice of scenarios, the
 validation strategy and the writing of this report were shared, and each member
 reviewed the other's code.
 
+Most of the work was done side by side on a single computer, so the commit
+history of the repository does not reflect this division: a session worked on
+by both of us is committed from whichever account was logged in on that
+machine, which is Floriane's for all of the December sessions. The authorship
+above, not the contributor graph, is the accurate record of who did what.
+
 We used Claude (Anthropic) during this project. It explained the decompression
 equations and the C constructs we were unfamiliar with, and helped us find
 errors in `src/tissues.c`. An early version of the Bühlmann model, fully
