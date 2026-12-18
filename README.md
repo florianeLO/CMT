@@ -21,8 +21,7 @@ It couples two models:
    Epstein-Plesset equation, sitting in the most supersaturated compartment at
    each instant. The indicator is the maximum radius reached.
 
-Both models are written in C. Python generates the dive profiles, runs the C
-programs, collects the results and draws the figures.
+Both models are written in C. Python generates the dive profiles, runs the C programs, collects the results and draws the figures.
 
 ### Input files
 
