@@ -66,16 +66,16 @@ report has to be built after `python src/main.py`. Templates for `.tex` and
 
 ### Dependencies
 
-Developed and tested on the SIE Linux VDI and on Windows 11 (MSYS2 toolchain).
+Developed and tested on Windows 11 (MSYS2 toolchain) and on macOS.
 
-| Requirement | Version used | Needed for |
-| --- | --- | --- |
-| `gcc` | 16.1.0 (any C99 compiler) | building the two C programs |
-| Python | 3.12.7 (3.8 or later) | running the simulations and writing the tables |
-| `matplotlib` | 3.11.1 | figures only - without it the CSV tables are still produced |
-| `decotengu` | 0.14.1 | validation script only (`python -m pip install decotengu`) |
+- `gcc` (16.1.0 used, any C99 compiler works) to build the two C programs
+- Python (3.12.7 used, 3.8 or later) to run the simulations and write the
+  tables
+- `matplotlib` (3.11.1) for the figures only; without it the CSV tables are
+  still produced
+- `decotengu` (0.14.1) for the validation script only, installed with
+  `python -m pip install decotengu`
 
-No other external package is used: the standard library is enough.
 
 ### Build
 
