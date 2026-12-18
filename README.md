@@ -85,19 +85,9 @@ Both programs take all their file names as arguments, so they can also be run on
 
 ### Execute
 
-Every table and every figure of the report is produced by a single command, run
-from the root of the repository:
+**Every table and every figure of the report is produced by a single command**, run from the root of the repository: `python src/main.py`
 
-```bash
-python src/main.py
-```
-
-It compiles the C programs, computes the no-decompression limit of the model at
-each depth, simulates the 32 reference scenarios, sweeps the ascent speed,
-runs the sensitivity analysis on the initial bubble radius, and writes
-everything to `results/`. It takes about 30 seconds.
-
-Options: `--no-build` skips the compilation, `--no-plots` skips the figures.
+It compiles the C programs, computes the no-decompression limit of the model at each depth, simulates the 32 reference scenarios, sweeps the ascent rate from 3 to 60 m/min, runs the sensitivity analysis on the initial bubble radius, and writes everything to `results/`. It takes about 30 seconds. Two options are available: `--no-build` skips the compilation, `--no-plots` skips the figures.
 
 ### Tests and validation
 
