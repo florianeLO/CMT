@@ -48,7 +48,6 @@ All output files are written to `results/` and regenerated at every run:
 - `figures/gf_max_vs_speed.png`: shows both indicators as a function of ascent speed.
 
 
-
 ### Report
 
 The report is written in `docs/report.md` and built to `docs/report.pdf` with
@@ -61,6 +60,7 @@ pandoc docs/report.md --template=docs/skeleton.latex -o docs/report.pdf
 The figures it includes are the ones produced in `results/figures/`, so the
 report has to be built after `python src/main.py`. Templates for `.tex` and
 `.odt` are also provided in `docs/`.
+
 
 ## Running the program
 
@@ -75,7 +75,6 @@ Developed and tested on Windows 11 (MSYS2 toolchain) and on macOS.
   still produced
 - `decotengu` (0.14.1) for the validation script only, installed with
   `python -m pip install decotengu`
-
 
 ### Build
 
