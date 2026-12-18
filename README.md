@@ -35,19 +35,19 @@ A dive profile is a list of waypoints `time_min,depth_m` joined by straight line
 
 ### Output files
 
-Everything is written to `results/` and regenerated at every run:
+All output files are written to `results/` and regenerated at every run:
 
-| File | Content |
-| --- | --- |
-| `summary.csv` | one line per scenario: parameters and all indicators |
-| `speed_sweep.csv` | ascent speed swept from 3 to 60 m/min, per depth and stop |
-| `threshold_speeds.csv` | ascent speed at which `gf_max` reaches 0.80 and 0.85 |
-| `sensitivity_r0.csv` | effect of the initial nucleus radius on the bubble |
-| `scenarios/*_tissues.csv` | full time series of the 16 compartments, per scenario |
-| `scenarios/*_bubble.csv` | bubble radius over time, per scenario |
-| `figures/synthesis.png` | six-panel summary figure of the whole study |
-| `figures/scenario_d*.png` | supersaturation and bubble radius, per depth |
-| `figures/gf_max_vs_speed.png` | both indicators against ascent speed |
+- `summary.csv`: contains one line per scenario with its parameters and all indicators.
+- `speed_sweep.csv`: contains results for ascent speeds ranging from 3 to 60 m/min, for each depth and stop configuration.
+- `threshold_speeds.csv`: provides the ascent speeds at which `gf_max` reaches 0.80 and 0.85.
+- `sensitivity_r0.csv`: describes the effect of the initial nucleus radius on the bubble.
+- `scenarios/*_tissues.csv`: contains the full time series of the 16 compartments for each scenario.
+- `scenarios/*_bubble.csv`: contains the evolution of the bubble radius over time for each scenario.
+- `figures/synthesis.png`: provides a six-panel summary figure of the entire study.
+- `figures/scenario_d*.png`: shows supersaturation and bubble radius for each depth.
+- `figures/gf_max_vs_speed.png`: shows both indicators as a function of ascent speed.
+
+
 
 ### Report
 
