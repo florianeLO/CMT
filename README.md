@@ -91,19 +91,10 @@ It compiles the C programs, computes the no-decompression limit of the model at 
 
 ### Tests and validation
 
-```bash
-python tests/test_tissues.py        # 9 tests against exact solutions
-python src/compare_decotengu.py     # cross-check against an independent model
-```
+`python tests/test_tissues.py` runs 9 tests. They compare the C code with the closed-form Haldane solution and with a fine Runge-Kutta integration of the Schreiner case, and check the internal consistency of the leading compartment and of the bubble model.
 
-The tests compare the C code with the closed-form Haldane solution, with a
-fine Runge-Kutta integration of the Schreiner case, and check the internal
-consistency of the leading compartment and of the bubble model.
+`python src/compare_decotengu.py` runs the same profile through DecoTengu, an independent published implementation of ZH-L16C. With our coefficients and our nitrogen fraction, the two implementations agree to better than 1e-5 bar on all 16 compartments.
 
-`compare_decotengu.py` runs the same profile through DecoTengu, an independent
-published implementation of ZH-L16C. With our coefficients and our nitrogen
-fraction, the two implementations agree to better than 1e-5 bar on all 16
-compartments.
 
 ## Repository structure
 
