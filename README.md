@@ -102,8 +102,8 @@ It compiles the C programs, computes the no-decompression limit of the model at 
 data/      input files (coefficients, example profile)
 src/       source code - two C programs and the Python layer
 tests/     tests of the C programs
-docs/      report templates, final report
-bin/       built executables      (not in the repository)
+docs/      the report and the templates provided with the project
+bin/       built executables       (not in the repository)
 profiles/  generated dive profiles (not in the repository)
 results/   tables and figures      (not in the repository)
 ```
@@ -111,18 +111,19 @@ results/   tables and figures      (not in the repository)
 Following the submission rules, the repository contains no executables and no
 outputs: `bin/`, `profiles/` and `results/` are rebuilt by the commands above.
 
-| File | Role |
-| --- | --- |
-| `src/tissues.c` | the 16 compartments, M-values, gradient factor, ceiling |
-| `src/bubble.c` | growth and dissolution of one spherical bubble |
-| `src/constants.py` | paths and physical constants shared by the Python layer |
-| `src/dive_profiles.py` | construction of the square dive profiles |
-| `src/runner.py` | compilation and execution of the C programs |
-| `src/ndl.py` | no-decompression limit of the model, per depth |
-| `src/analysis.py` | the three analyses and the summary tables |
-| `src/figures.py` | all figures |
-| `src/main.py` | entry point - runs everything |
-| `src/compare_decotengu.py` | validation against an independent implementation |
+What each source file does:
+
+- `src/tissues.c` - the 16 compartments, M-values, gradient factor, ceiling
+- `src/bubble.c` - growth and dissolution of one spherical bubble
+- `src/constants.py` - paths and physical constants shared by the Python layer
+- `src/dive_profiles.py` - construction of the square dive profiles
+- `src/runner.py` - compilation and execution of the C programs
+- `src/ndl.py` - no-decompression limit of the model, per depth
+- `src/analysis.py` - the three analyses and the summary tables
+- `src/figures.py` - all figures
+- `src/main.py` - entry point, runs everything
+- `src/compare_decotengu.py` - validation against an independent implementation
+```
 
 ## Contributors
 
