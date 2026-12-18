@@ -25,16 +25,13 @@ Both models are written in C. Python generates the dive profiles, runs the C pro
 
 ### Input files
 
-Located in `data/`, both read by `src/tissues.c`:
+Both input files are located in `data/` and are read by `src/tissues.c`:
 
-| File | Content |
-| --- | --- |
-| `zhl16c_n2.csv` | nitrogen half-times and coefficients `a`, `b` of the 16 ZH-L16C compartments |
-| `profile_example.csv` | one example dive profile, used by the tests and the validation script |
+- `zhl16c_n2.csv`: contains the nitrogen half-times and coefficients `a` and `b` of the 16 ZH-L16C compartments.
+- `profile_example.csv`: contains an example dive profile used by the tests and the validation script.
 
-A dive profile is a list of waypoints `time_min,depth_m` joined by straight
-lines. The 32 profiles studied in the report are generated into `profiles/`
-by the program itself; they are not stored in the repository.
+A dive profile is a list of waypoints `time_min,depth_m` joined by straight lines. The 32 profiles studied in the report are generated directly by the program in `profiles/` and are therefore not stored in the repository.
+
 
 ### Output files
 
