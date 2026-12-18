@@ -78,26 +78,10 @@ Developed and tested on Windows 11 (MSYS2 toolchain) and on macOS.
 
 ### Build
 
-The C programs are compiled automatically by the main script. To build them by
-hand:
+You do not have to build anything by hand, the main script compiles the C programs itself. To do it manually, run `gcc -O2 -Wall -Wextra -o bin/tissues src/tissues.c -lm` and `gcc -O2 -Wall -Wextra -o bin/bubble src/bubble.c -lm` from the root of the repository.
 
-```bash
-gcc -O2 -Wall -Wextra -o bin/tissues src/tissues.c -lm
-gcc -O2 -Wall -Wextra -o bin/bubble  src/bubble.c  -lm
-```
+Both programs take all their file names as arguments, so they can also be run on their own: `bin/tissues <profile.csv> <coefficients.csv> <output.csv> <summary.csv>` and `bin/bubble <tissues_output.csv> <output.csv> <summary.csv> [initial_radius_um]`. Each one writes two files, the full time series and a one-line summary holding the indicators of the whole dive: worst supersaturation, leading compartment, ceiling and largest bubble radius. All the physics, including these indicators, is computed in C; the Python layer only assembles and plots the results.
 
-Both programs take all their file names as arguments, so they can also be run
-on their own:
-
-```bash
-bin/tissues <profile.csv> <coefficients.csv> <output.csv> <summary.csv>
-bin/bubble  <tissues_output.csv> <output.csv> <summary.csv> [initial_radius_um]
-```
-
-Each program writes two files: the full time series, and a one-line summary
-holding the indicators of the whole dive (worst supersaturation, leading
-compartment, ceiling, largest bubble radius). All the physics, including these
-indicators, is computed in C; the Python layer only assembles and plots them.
 
 ### Execute
 
