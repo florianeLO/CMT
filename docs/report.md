@@ -1,6 +1,6 @@
 ---
 title: "Ascent rate, depth and safety stop: nitrogen supersaturation and bubble growth in recreational scuba diving"
-author: "Julie Jacquet and Floriane Lonchamp"
+authors: "Julie Jacquet and Floriane Lonchamp"
 geometry: margin=2.5cm
 ---
 
