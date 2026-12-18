@@ -8,11 +8,7 @@ tissues; on the way up the ambient pressure falls and the tissues must release
 that nitrogen again. If the pressure drops faster than the gas can be
 eliminated, the tissues become supersaturated and bubbles may form and grow.
 
-This program answers the question:
-
-> How do ascent speed, dive depth and a safety stop affect tissue nitrogen
-> supersaturation and the growth of a theoretical gas bubble in recreational
-> scuba diving?
+This program answers the question: How do ascent speed, dive depth and a safety stop affect tissue nitrogen supersaturation and the growth of a theoretical gas bubble in recreational scuba diving?
 
 It couples two models:
 
