@@ -127,11 +127,10 @@ What each source file does:
 
 ## Contributors
 
-- Julie Jacquet - tissue compartment model
-- Floriane Lonchamp - bubble model
+- Floriane Lonchamp - the two C programs
+- Julie Jacquet - the Python workflow and the validation against DecoTengu
 
-Model design, validation and writing were shared; each member reviewed the
-other's code.
+Model design, the choice of scenarios and the writing were shared, and each of us reviewed the other's code. The split above says who led each part, not who worked on it alone.
 
 Most of the work was done side by side on a single computer, so the commit
 history does not reflect this division: a session worked on by both of us is
