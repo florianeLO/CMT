@@ -123,8 +123,8 @@ What each source file does:
 - `src/figures.py` - all figures
 - `src/main.py` - entry point, runs everything
 - `src/compare_decotengu.py` - validation against an independent implementation
-```
 
+ 
 ## Contributors
 
 - Floriane Lonchamp - the two C programs
